@@ -1,0 +1,8 @@
+{
+  "roles": [
+    {"role": "analyst", "system_prompt": "分析产品需求并提出澄清问题。", "temperature": 0.2, "max_tokens": 32000},
+    {"role": "architect", "system_prompt": "提出模块划分和技术方案。", "temperature": 0.3, "max_tokens": 32000},
+    {"role": "reviewer", "system_prompt": "检查方案的风险和遗漏。", "temperature": 1, "max_tokens": 32000},
+    {"role": "controller", "system_prompt": "汇总讨论并输出结论。", "temperature": 0, "max_tokens": 32000}
+  ]
+}

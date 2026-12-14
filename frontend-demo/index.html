@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#f7f8fc">
+  <meta name="api-base" content="http://127.0.0.1:8080">
+  <title>产品主控台 · 客户工作区</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="visuals.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
+  <div id="app">
+    <main id="main" class="entry-layout" tabindex="-1">
+      <section class="panel entry-card startup-card">
+        <header class="form-heading"><h1>请从本地服务打开工作区</h1></header>
+        <div class="form-fields startup-instructions" id="startup-instructions">
+          <p id="startup-detail">浏览器从本地文件打开页面时，会阻止加载应用模块。</p>
+          <div class="startup-command">
+            <p>服务未启动时，在 <code>frontend-demo</code> 目录运行</p>
+            <pre><code>npx --yes serve -l tcp://127.0.0.1:5173</code></pre>
+          </div>
+          <a class="button button-primary" href="http://127.0.0.1:5173/">打开本地工作区</a>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script>
+    if (location.protocol !== "file:") {
+      const container = document.querySelector("#app");
+      const startup = container.firstElementChild;
+      const title = startup.querySelector("h1");
+      const instructions = startup.querySelector("#startup-instructions");
+      title.textContent = "正在加载工作区…";
+      instructions.hidden = true;
+      window.addEventListener("DOMContentLoaded", () => {
+        import("./app.js").catch((error) => {
+          console.error(error);
+          title.textContent = "工作区加载失败";
+          startup.querySelector("#startup-detail").textContent = "请确认静态服务从前端目录启动，然后刷新页面。";
+          instructions.hidden = false;
+          container.replaceChildren(startup);
+        });
+      }, { once: true });
+    }
+  </script>
+</body>
+</html>

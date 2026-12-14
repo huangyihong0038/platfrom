@@ -1,0 +1,10 @@
+{
+  "name": "mainplatform-frontend-demo",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "dompurify": "3.5.1",
+    "marked": "18.4.0",
+    "mermaid": "12.4.1"
+  }
+}

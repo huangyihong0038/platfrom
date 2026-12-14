@@ -1,0 +1,2 @@
+ALTER TABLE tasks
+    ADD COLUMN user_id VARCHAR(64) COLLATE utf8mb4_bin NOT NULL DEFAULT '' AFTER id;
