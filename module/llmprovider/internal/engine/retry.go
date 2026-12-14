@@ -31,7 +31,7 @@ func NewExponentialRetryPolicy(maxRetries int, initial, maximum time.Duration) (
 }
 
 func (p ExponentialRetryPolicy) ShouldRetry(err error, attempt int) bool {
-	
+
 	if err == nil || attempt < 1 || attempt > p.maxRetries ||
 		errors.Is(err, context.Canceled) || errors.Is(err, model.ErrQuotaUnavailable) {
 		return false
@@ -39,9 +39,9 @@ func (p ExponentialRetryPolicy) ShouldRetry(err error, attempt int) bool {
 
 	var dnsErr *net.DNSError
 	if errors.As(err, &dnsErr) && (dnsErr.IsTemporary || dnsErr.IsNotFound) {
-    	return true
+		return true
 	}
-	
+
 	var upstream *model.APIError
 	if errors.As(err, &upstream) {
 		status := upstream.StatusCode

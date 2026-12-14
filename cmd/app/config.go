@@ -18,11 +18,11 @@ import (
 
 	"mainplatform/cmd/app/model"
 	authcontract "mainplatform/module/auth/contract"
-	registrationcontract "mainplatform/module/registration/contract"
 	discussioncontract "mainplatform/module/discussion/contract"
 	gatewaycontract "mainplatform/module/gateway/contract"
 	llmcontract "mainplatform/module/llmprovider/contract"
 	rediscontract "mainplatform/module/redis/contract"
+	registrationcontract "mainplatform/module/registration/contract"
 	sessioncontract "mainplatform/module/session/contract"
 	storagecontract "mainplatform/module/storage/contract"
 )
@@ -88,10 +88,10 @@ func loadConfig(getenv func(string) string) (model.Config, error) {
 	}
 
 	cfg.Registration = registrationcontract.Config{
-    	DSN:          cfg.MySQL.DSN,
-    	MaxOpenConns: cfg.MySQL.MaxOpenConns,
-    	MaxIdleConns: cfg.MySQL.MaxIdleConns,
-    	BcryptCost:   cfg.Login.BcryptCost,
+		DSN:          cfg.MySQL.DSN,
+		MaxOpenConns: cfg.MySQL.MaxOpenConns,
+		MaxIdleConns: cfg.MySQL.MaxIdleConns,
+		BcryptCost:   cfg.Login.BcryptCost,
 	}
 
 	env.validateEndpoints(cfg)
@@ -187,24 +187,24 @@ func (e *environment) loadJWT(cfg *authcontract.Config) {
 func (e *environment) routes(providers []llmcontract.ProviderConfig) map[llmcontract.AgentRole]llmcontract.Route {
 	routes := map[llmcontract.AgentRole]llmcontract.Route{
 		llmcontract.RoleAnalyst: {
-            Provider: "deepseek", Model: "deepseek-flash",
-        },
-        llmcontract.RoleArchitect: {
-            Provider: "deepseek", Model: "deepseek-v4-pro",
-        },
-        llmcontract.RoleReviewer: {
-            Provider: "kimi", Model: "kimi-k3",
-        },
-        llmcontract.RoleController: {
-            Provider: "deepseek", Model: "deepseek-flash",
-        },
+			Provider: "deepseek", Model: "deepseek-flash",
+		},
+		llmcontract.RoleArchitect: {
+			Provider: "deepseek", Model: "deepseek-v4-pro",
+		},
+		llmcontract.RoleReviewer: {
+			Provider: "kimi", Model: "kimi-k3",
+		},
+		llmcontract.RoleController: {
+			Provider: "deepseek", Model: "deepseek-flash",
+		},
 	}
-	
+
 	registered := make(map[string]struct{}, len(providers))
-    for _, provider := range providers {
-        registered[provider.Name] = struct{}{}
-    }
-	for role , route := range routes {
+	for _, provider := range providers {
+		registered[provider.Name] = struct{}{}
+	}
+	for role, route := range routes {
 		key := "LLM_ROUTE_" + strings.ToUpper(string(role))
 		value := e.value(key)
 		if value != "" {
@@ -212,19 +212,18 @@ func (e *environment) routes(providers []llmcontract.ProviderConfig) map[llmcont
 			provider, modelName = strings.TrimSpace(provider), strings.TrimSpace(modelName)
 			if !found || provider == "" || modelName == "" {
 				e.errors = append(e.errors, fmt.Errorf(
-                "%s must use provider:model format", key,
-            	))
-            	continue
+					"%s must use provider:model format", key,
+				))
+				continue
 			}
 			route.Provider = provider
-        	route.Model = modelName
+			route.Model = modelName
 		}
 		if _, ok := registered[route.Provider]; !ok {
-        	e.errors = append(e.errors, fmt.Errorf("%s uses an unconfigured provider %q", key, route.Provider,
-			))
-        	continue
-    	}
-    	routes[role] = route
+			e.errors = append(e.errors, fmt.Errorf("%s uses an unconfigured provider %q", key, route.Provider))
+			continue
+		}
+		routes[role] = route
 	}
 	return routes
 }
@@ -266,38 +265,38 @@ func (e *environment) readFile(name string) []byte {
 }
 
 func (e *environment) llmProviders() []llmcontract.ProviderConfig {
-    timeout := e.duration("LLM_TIMEOUT", 30*time.Second)
-    list := e.value("LLM_PROVIDERS")
+	timeout := e.duration("LLM_TIMEOUT", 30*time.Second)
+	list := e.value("LLM_PROVIDERS")
 
-    if list == "" {
-        return nil
-    }
+	if list == "" {
+		return nil
+	}
 
-    names := strings.Split(list, ",")
-    providers := make([]llmcontract.ProviderConfig, 0, len(names))
-    seen := make(map[string]bool, len(names))
+	names := strings.Split(list, ",")
+	providers := make([]llmcontract.ProviderConfig, 0, len(names))
+	seen := make(map[string]bool, len(names))
 
-    for _, name := range names {
-        name = strings.TrimSpace(name)
-        if name == "" {
-            e.errors = append(e.errors, fmt.Errorf("LLM_PROVIDERS contains an empty name"))
-            continue
-        }
+	for _, name := range names {
+		name = strings.TrimSpace(name)
+		if name == "" {
+			e.errors = append(e.errors, fmt.Errorf("LLM_PROVIDERS contains an empty name"))
+			continue
+		}
 
-        prefix := "LLM_PROVIDER_" + strings.ToUpper(name)
-        if seen[prefix] {
-            e.errors = append(e.errors, fmt.Errorf("LLM_PROVIDERS contains duplicate provider %q", name))
-            continue
-        }
-        seen[prefix] = true
+		prefix := "LLM_PROVIDER_" + strings.ToUpper(name)
+		if seen[prefix] {
+			e.errors = append(e.errors, fmt.Errorf("LLM_PROVIDERS contains duplicate provider %q", name))
+			continue
+		}
+		seen[prefix] = true
 
-        providers = append(providers, llmcontract.ProviderConfig{
-            Name:    name,
-            BaseURL: e.required(prefix + "_BASE_URL"),
-            APIKey:  e.required(prefix + "_API_KEY"),
-            Timeout: timeout,
-        })
-    }
+		providers = append(providers, llmcontract.ProviderConfig{
+			Name:    name,
+			BaseURL: e.required(prefix + "_BASE_URL"),
+			APIKey:  e.required(prefix + "_API_KEY"),
+			Timeout: timeout,
+		})
+	}
 
-    return providers
+	return providers
 }

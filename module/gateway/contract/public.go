@@ -8,7 +8,6 @@ import (
 
 	"mainplatform/module/gateway/internal/httpapi"
 	"mainplatform/module/gateway/internal/httpapi/model"
-
 )
 
 type (
@@ -18,7 +17,6 @@ type (
 	LoginService  = httpapi.LoginService
 	LoginResult   = authcontract.LoginResult
 	Principal     = authcontract.Principal
-
 )
 
 var ErrInvalidConfig = model.ErrInvalidConfig

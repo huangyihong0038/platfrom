@@ -95,21 +95,21 @@ func TestLoadConfigRejectsInvalidSettings(t *testing.T) {
 }
 
 func TestLoadConfigUsesDefaultControllerRoute(t *testing.T) {
-    env := testEnvironment(t)
-    env["LLM_PROVIDERS"] = "fixture,deepseek"
-    env["LLM_PROVIDER_DEEPSEEK_BASE_URL"] = "https://deepseek.example.test/v1"
-    env["LLM_PROVIDER__DEEPSEEK_API_KEY"] = "test-api-key"
-    delete(env, "LLM_ROUTE_CONTROLLER")
+	env := testEnvironment(t)
+	env["LLM_PROVIDERS"] = "fixture,deepseek"
+	env["LLM_PROVIDER_DEEPSEEK_BASE_URL"] = "https://deepseek.example.test/v1"
+	env["LLM_PROVIDER__DEEPSEEK_API_KEY"] = "test-api-key"
+	delete(env, "LLM_ROUTE_CONTROLLER")
 
-    cfg, err := loadConfig(func(key string) string { return env[key] })
-    if err != nil {
-        t.Fatal(err)
-    }
+	cfg, err := loadConfig(func(key string) string { return env[key] })
+	if err != nil {
+		t.Fatal(err)
+	}
 
-    route := cfg.Routes[llmcontract.RoleController]
-    if route.Provider != "openai" || route.Model == "" {
-        t.Fatalf("expected the default OpenAI controller route, got %+v", route)
-    }
+	route := cfg.Routes[llmcontract.RoleController]
+	if route.Provider != "openai" || route.Model == "" {
+		t.Fatalf("expected the default OpenAI controller route, got %+v", route)
+	}
 }
 
 func TestRS256KeyFiles(t *testing.T) {
@@ -148,17 +148,17 @@ func TestRS256KeyFiles(t *testing.T) {
 func testEnvironment(t *testing.T) map[string]string {
 	t.Helper()
 	return map[string]string{
-		"MYSQL_DSN":             "user@tcp(localhost:3306)/testdb",
-		"REDIS_URL":             "redis://localhost:6379/0",
-		"JWT_SECRET":            strings.Repeat("k", 32),
-		"LLM_PROVIDERS":     "fixture",
-		"LLM_PROVIDER_FIXTURE_BASE_URL":          "https://api.example.test/v1",
-		"LLM_PROVIDER_FIXTURE_API_KEY":           "test-api-key",
-		"LLM_ROUTE_ANALYST":     "fixture:smoke-model",
-		"LLM_ROUTE_ARCHITECT":   "fixture:smoke-model",
-		"LLM_ROUTE_REVIEWER":    "fixture:smoke-model",
-		"LLM_ROUTE_CONTROLLER":  "fixture:smoke-model",
-		"DISCUSSION_ROLES_FILE": writeFixture(t, "roles.json", `{"roles":[{"role":"analyst","system_prompt":"Analyze the brief","temperature":0.2,"max_tokens":2000}]}`),
+		"MYSQL_DSN":                     "user@tcp(localhost:3306)/testdb",
+		"REDIS_URL":                     "redis://localhost:6379/0",
+		"JWT_SECRET":                    strings.Repeat("k", 32),
+		"LLM_PROVIDERS":                 "fixture",
+		"LLM_PROVIDER_FIXTURE_BASE_URL": "https://api.example.test/v1",
+		"LLM_PROVIDER_FIXTURE_API_KEY":  "test-api-key",
+		"LLM_ROUTE_ANALYST":             "fixture:smoke-model",
+		"LLM_ROUTE_ARCHITECT":           "fixture:smoke-model",
+		"LLM_ROUTE_REVIEWER":            "fixture:smoke-model",
+		"LLM_ROUTE_CONTROLLER":          "fixture:smoke-model",
+		"DISCUSSION_ROLES_FILE":         writeFixture(t, "roles.json", `{"roles":[{"role":"analyst","system_prompt":"Analyze the brief","temperature":0.2,"max_tokens":2000}]}`),
 	}
 }
 

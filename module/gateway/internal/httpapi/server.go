@@ -49,7 +49,7 @@ type Server struct {
 	orch       orchestratorcontract.Orchestrator
 	auth       Authenticator
 	login      LoginService
-	registrar registrationcontract.RegisterService
+	registrar  registrationcontract.RegisterService
 	loginLimit *loginLimiter
 	httpServer *http.Server
 	lifecycle  context.Context
@@ -61,7 +61,7 @@ type Server struct {
 	drained  chan struct{}
 }
 
-func New(cfg model.Config, orch orchestratorcontract.Orchestrator, auth Authenticator, registrar registrationcontract.RegisterService ,login ...LoginService) (*Server, error) {
+func New(cfg model.Config, orch orchestratorcontract.Orchestrator, auth Authenticator, registrar registrationcontract.RegisterService, login ...LoginService) (*Server, error) {
 	if orch == nil || auth == nil {
 		return nil, fmt.Errorf("%w: orchestrator and authenticator are required", model.ErrInvalidConfig)
 	}
@@ -166,8 +166,8 @@ func (s *Server) routes() http.Handler {
 		})
 	}
 	if s.registrar != nil {
-    	mux.Handle("/api/v1/auth/register",
-        s.limitBody(allowMethod(http.MethodPost, s.registerUser)))
+		mux.Handle("/api/v1/auth/register",
+			s.limitBody(allowMethod(http.MethodPost, s.registerUser)))
 	}
 	mux.Handle("/healthz", allowMethod(http.MethodGet, func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})

@@ -88,7 +88,7 @@ func (c *Coordinator) CreateTask(ctx context.Context, req model.CreateTaskReques
 
 	a, err := c.clarify(ctx, &task)
 	if err != nil {
-    	return &task, err   // 保留 ID 和 failed 状态
+		return &task, err // 保留 ID 和 failed 状态
 	}
 	return a, nil
 }

@@ -24,14 +24,14 @@ import (
 	"mainplatform/module/orchestrator"
 	orchestratorcontract "mainplatform/module/orchestrator/contract"
 	"mainplatform/module/redis"
+	"mainplatform/module/registration"
+	registrationcontract "mainplatform/module/registration/contract"
 	runstore "mainplatform/module/run"
 	runcontract "mainplatform/module/run/contract"
 	"mainplatform/module/session"
 	"mainplatform/module/storage"
 	"mainplatform/module/task"
 	taskcontract "mainplatform/module/task/contract"
-	"mainplatform/module/registration"
-	registrationcontract "mainplatform/module/registration/contract"
 )
 
 func serve(ctx context.Context, cfg model.Config) error {
@@ -89,13 +89,12 @@ func serve(ctx context.Context, cfg model.Config) error {
 		return fmt.Errorf("open user repository: %w", err)
 	}
 	defer closeResource("user repository", users)
-	
-	registrar , err := registration.New(ctx , cfg.Registration)
+
+	registrar, err := registration.New(ctx, cfg.Registration)
 	if err != nil {
 		return fmt.Errorf("open registration repository: %w", err)
 	}
 	defer closeResource("registration service", registrar)
-	
 
 	server, err := newGateway(ctx, cfg, orchestratorcontract.Dependencies{
 		Discussion: disc,
@@ -104,7 +103,7 @@ func serve(ctx context.Context, cfg model.Config) error {
 		Runs:       runs,
 		Documents:  docs,
 		Generator:  docgen.New(docgencontract.Config{}),
-	}, users , issuer, verifier,registrar)
+	}, users, issuer, verifier, registrar)
 	if err != nil {
 		return err
 	}
@@ -113,16 +112,15 @@ func serve(ctx context.Context, cfg model.Config) error {
 
 func newDiscussion(cfg model.Config) (discussioncontract.Discussion, error) {
 
-	adapters := make([]llmcontract.ProviderAdapter , 0 , len(cfg.LLM))
-	for _ , providerCfg := range cfg.LLM {
+	adapters := make([]llmcontract.ProviderAdapter, 0, len(cfg.LLM))
+	for _, providerCfg := range cfg.LLM {
 		adapter, err := llmprovider.NewOpenAIAdapter(providerCfg)
 		if err != nil {
-			 return nil, fmt.Errorf("configure LLM adapter %q: %w", providerCfg.Name, err)
+			return nil, fmt.Errorf("configure LLM adapter %q: %w", providerCfg.Name, err)
 		}
 		adapters = append(adapters, adapter)
 	}
-	
-	
+
 	retry, err := llmprovider.NewExponentialRetryPolicy(2, 500*time.Millisecond, 8*time.Second)
 	if err != nil {
 		return nil, fmt.Errorf("configure LLM retry policy: %w", err)
@@ -160,7 +158,7 @@ func newTokens(ctx context.Context, cfg authcontract.Config) (authcontract.Token
 }
 
 func newGateway(ctx context.Context, cfg model.Config, deps orchestratorcontract.Dependencies,
-	users authcontract.UserRepository, issuer authcontract.TokenIssuer, verifier authcontract.Authenticator,registrar registrationcontract.RegisterService,
+	users authcontract.UserRepository, issuer authcontract.TokenIssuer, verifier authcontract.Authenticator, registrar registrationcontract.RegisterService,
 ) (*gatewaycontract.Server, error) {
 	coordinator, err := orchestrator.New(deps)
 	if err != nil {
@@ -170,8 +168,8 @@ func newGateway(ctx context.Context, cfg model.Config, deps orchestratorcontract
 	if err != nil {
 		return nil, fmt.Errorf("assemble login: %w", err)
 	}
-	
-	server, err := gateway.New(cfg.Gateway, coordinator, verifier,registrar , login)
+
+	server, err := gateway.New(cfg.Gateway, coordinator, verifier, registrar, login)
 	if err != nil {
 		return nil, fmt.Errorf("assemble HTTP gateway: %w", err)
 	}

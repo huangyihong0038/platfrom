@@ -124,7 +124,7 @@ func (o *Orchestrator) collectQuestions(ctx context.Context, roles []model.RoleC
 	return result, nil
 }
 
-const controllerFormat = `输出完整的当前结论，使用 JSON 对象，包含 summary 字符串以及 disputes、modules、tech_choices、open_issues 四个数组。无内容时使用空数组。disputes 和 open_issues 的元素字段为 topic、positions、reason。modules 的元素字段为 name、responsibility、interfaces、depends_on。tech_choices 的元素字段为 topic、chosen、reason、alternatives、risks。disputes 只列仍需各方给论据的争议，open_issues 记录其他待验证或待补充事项。`
+const controllerFormat = `输出完整的当前结论，只输出 JSON 对象，不要输出解释文字。JSON 对象包含 summary 字符串以及 disputes、modules、tech_choices、open_issues 四个数组，无内容时使用空数组。disputes 和 open_issues 的元素字段为 topic(string)、positions(字符串数组)、reason(string)。modules 的元素字段为 name(string)、responsibility(string)、interfaces(字符串数组)、depends_on(字符串数组)。tech_choices 的元素字段为 topic(string)、chosen(string)、reason(string)、alternatives(字符串数组)、risks(字符串数组)。disputes 只列仍需各方给论据的争议，open_issues 记录其他待验证或待补充事项。`
 
 func (o *Orchestrator) Discuss(ctx context.Context, req model.DiscussRequest) (*model.DiscussResult, error) {
 	result := &model.DiscussResult{}
@@ -167,10 +167,21 @@ func (o *Orchestrator) DiscussRound(ctx context.Context, req model.RoundRequest)
 		roundBase = conclusionInput(input, *conclusion)
 		previousDisputes = conclusion.Disputes
 	}
-	if err := o.turns(ctx, roles, roundBase, req.History, previousDisputes, "opinion", &result.Round); err != nil {
+
+	kind := "opinion"
+	if req.Index > 1 {
+		kind = "rebuttal"
+	}
+	if err := o.turns(ctx, roles, roundBase, req.History, previousDisputes, kind, &result.Round); err != nil {
 		return nil, err
 	}
-	summary, err := o.conclude(ctx, controller, "汇总本轮意见，列出仍有分歧的事项。"+controllerFormat, roundInput(roundBase, req.History, result.Round.Messages), &result.Round)
+
+	controllerInstruction := "汇总本轮意见，列出仍有分歧的事项。"
+
+	if kind == "rebuttal" {
+		controllerInstruction = "针对上一轮争议逐项裁决，保留已经达成一致的方案，仅列出仍未解决的争议。"
+	}
+	summary, err := o.conclude(ctx, controller, controllerInstruction+controllerFormat, roundInput(roundBase, req.History, result.Round.Messages), &result.Round)
 	if err != nil {
 		return nil, err
 	}
@@ -179,17 +190,6 @@ func (o *Orchestrator) DiscussRound(ctx context.Context, req model.RoundRequest)
 		result.Round.Messages = append(result.Round.Messages, model.AgentMessage{
 			Role: controller.Role, Round: req.Index, Kind: "open_issue", Content: jsonText(conclusion.Disputes),
 		})
-		if !req.PreviousForResultOnly {
-			roundBase = conclusionInput(input, *conclusion)
-		}
-		if err := o.turns(ctx, roles, roundBase, req.History, conclusion.Disputes, "rebuttal", &result.Round); err != nil {
-			return nil, err
-		}
-		verdict, err := o.conclude(ctx, controller, "结合各方论据逐项裁决。记录依据，保留尚无法裁决的争议。"+controllerFormat, roundInput(roundBase, req.History, result.Round.Messages), &result.Round)
-		if err != nil {
-			return nil, err
-		}
-		applyConclusion(conclusion, verdict)
 	}
 	conclusion.Done = len(conclusion.Disputes) == 0 || req.Index >= o.cfg.MaxRounds
 	if conclusion.Done {
@@ -221,14 +221,19 @@ func (o *Orchestrator) turns(ctx context.Context, roles []model.RoleConfig, inpu
 		"提出解耦的模块划分、接口和技术选型。",
 		"检查风险、反例和缺漏，并指出需要补充的证据。",
 	}
+	if kind == "rebuttal" {
+		instructions = [...]string{
+			"仅针对上一轮未解决的争议，从业务需求和用户场景角度提供论据。",
+			"仅针对上一轮未解决的争议，从架构设计和技术可行性角度提供论据。",
+			"仅针对上一轮未解决的争议，验证各方论据，指出风险和反例。",
+		}
+	}
 	if len(disputes) > 0 {
 		input += "\n待讨论的争议：" + jsonText(disputes)
 	}
 	for index, role := range rolesInOrder {
 		instruction := instructions[index]
-		if kind == "rebuttal" {
-			instruction += "逐项给出支持或反对的论据及可验证依据。"
-		}
+
 		response, err := o.call(ctx, o.roleConfig(roles, role), instruction, roundInput(input, history, round.Messages))
 		if err != nil {
 			return err
@@ -244,14 +249,34 @@ func (o *Orchestrator) turns(ctx context.Context, roles []model.RoleConfig, inpu
 func (o *Orchestrator) conclude(ctx context.Context, role model.RoleConfig, instruction, input string, round *model.Round) (model.ControllerReply, error) {
 	var result model.ControllerReply
 	usage, err := o.structured(ctx, role, instruction, input, func(body string) error {
-		var reply model.ControllerReply
-		if err := json.Unmarshal([]byte(body), &reply); err != nil {
+		reply, err := decodeControllerReply(body)
+		if err != nil {
 			return err
 		}
 		if reply.Disputes == nil {
 			return fmt.Errorf("disputes must be an array")
 		}
-		for _, issue := range reply.Disputes {
+		// 校验争议主题
+		for i, issue := range reply.Disputes {
+			if strings.TrimSpace(issue.Topic) == "" {
+				return fmt.Errorf("disputes[%d].topic is required", i)
+			}
+		}
+
+		// 校验模块名称
+		for i, module := range reply.Modules {
+			if strings.TrimSpace(module.Name) == "" {
+				return fmt.Errorf("modules[%d].name is required", i)
+			}
+		}
+
+		// 校验技术选型主题
+		for i, choice := range reply.TechChoices {
+			if strings.TrimSpace(choice.Topic) == "" {
+				return fmt.Errorf("tech_choices[%d].topic is required", i)
+			}
+		}
+		for _, issue := range reply.OpenIssues {
 			if strings.TrimSpace(issue.Topic) == "" {
 				return fmt.Errorf("a dispute topic is required")
 			}
@@ -423,15 +448,58 @@ func categoryRank(category string) int {
 
 func applyConclusion(result *model.RoundConclusion, reply model.ControllerReply) {
 	result.Disputes = reply.Disputes
-	if reply.Modules != nil {
-		result.Modules = reply.Modules
+
+	result.Modules = mergeByKey(
+		result.Modules,
+		reply.Modules,
+		func(m model.ModuleSpec) string {
+			return m.Name
+		},
+	)
+
+	result.TechChoices = mergeByKey(
+		result.TechChoices,
+		reply.TechChoices,
+		func(t model.TechChoice) string {
+			return t.Topic
+		},
+	)
+
+	result.OpenIssues = mergeByKey(
+		result.OpenIssues,
+		reply.OpenIssues,
+		func(i model.OpenIssue) string {
+			return i.Topic
+		},
+	)
+}
+
+func mergeByKey[T any](existing, incoming []T, key func(T) string) []T {
+	result := slices.Clone(existing)
+
+	indexes := make(map[string]int, len(result))
+
+	for i, item := range result {
+		k := strings.ToLower(strings.TrimSpace(key(item)))
+		indexes[k] = i
 	}
-	if reply.TechChoices != nil {
-		result.TechChoices = reply.TechChoices
+
+	for _, item := range incoming {
+		k := strings.ToLower(strings.TrimSpace(key(item)))
+
+		if k == "" {
+			continue
+		}
+
+		if index, ok := indexes[k]; ok {
+			result[index] = item
+		} else {
+			indexes[k] = len(result)
+			result = append(result, item)
+		}
 	}
-	if reply.OpenIssues != nil {
-		result.OpenIssues = reply.OpenIssues
-	}
+
+	return result
 }
 
 func addUsage(total *llmcontract.Usage, usage llmcontract.Usage) {
